@@ -1,0 +1,93 @@
+@page "/"
+@rendermode InteractiveServer
+@inject ILeaderboardService LeaderboardSvc
+
+<PageTitle>Redis Leaderboard</PageTitle>
+
+<h1>Leaderboard</h1>
+
+<section>
+    <h2>Submit Score</h2>
+    <form @onsubmit="HandleSubmit" @onsubmit:preventDefault>
+        <div>
+            <label>
+                Player
+                <input @bind="playerName" @bind:event="oninput" placeholder="Player name" />
+            </label>
+        </div>
+        <div>
+            <label>
+                Score
+                <input type="number" @bind="score" />
+            </label>
+        </div>
+        <button type="submit" disabled="@(string.IsNullOrWhiteSpace(playerName))">Submit</button>
+    </form>
+    @if (message is not null)
+    {
+        <p class="message">@message</p>
+    }
+</section>
+
+<section>
+    <h2>Rankings</h2>
+    @if (entries is null)
+    {
+        <p>Loading...</p>
+    }
+    else if (entries.Count == 0)
+    {
+        <p>No scores yet. Be the first!</p>
+    }
+    else
+    {
+        <table>
+            <thead>
+                <tr>
+                    <th>Rank</th>
+                    <th>Player</th>
+                    <th>Score</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (LeaderboardEntry entry in entries)
+                {
+                    <tr>
+                        <td>#@entry.Rank</td>
+                        <td>@entry.PlayerId</td>
+                        <td>@entry.Score.ToString("N0")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+@code {
+    private string playerName = "";
+    private long score;
+    private string? message;
+    private IReadOnlyList<LeaderboardEntry>? entries;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAsync();
+    }
+
+    private async Task HandleSubmit()
+    {
+        if (string.IsNullOrWhiteSpace(playerName))
+            return;
+
+        await LeaderboardSvc.SubmitBestScoreAsync(playerName.Trim(), score, DateTimeOffset.UtcNow);
+        message = $"Score submitted for {playerName.Trim()}!";
+        playerName = "";
+        score = 0;
+        await RefreshAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        entries = await LeaderboardSvc.GetTopAsync(25);
+    }
+}
